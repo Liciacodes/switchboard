@@ -1,0 +1,23 @@
+# Keep the Docker build context small and free of secrets.
+
+# Rebuilt inside the image
+node_modules
+dist
+src/generated
+
+# Secrets: never copied into an image
+.env
+.env.*
+
+# Not needed to build or run
+.git
+.github
+tests
+coverage
+*.log
+*.md
+.vscode
+.claude
+docker-compose.yml
+Dockerfile
+.dockerignore

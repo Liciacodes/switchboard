@@ -1,0 +1,17 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Prisma's generated client (rebuilt by `npm run prisma:generate`)
+src/generated/
+
+# Secrets: never commit real env files
+.env
+.env.*
+!.env.example
+
+# Logs and OS clutter
+*.log
+.DS_Store
+Thumbs.db

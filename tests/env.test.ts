@@ -15,6 +15,7 @@ describe("loadConfig", () => {
     expect(config.providers.timeoutMs).toBe(15_000);
     expect(config.rateLimit).toEqual({ perMinute: 60, perDay: 5_000 });
     expect(config.cache.ttlSeconds).toBe(3_600);
+    expect(config.adminToken).toBeUndefined();
   });
 
   it("reads provider keys by name and treats empty ones as missing", () => {
@@ -30,5 +31,13 @@ describe("loadConfig", () => {
   it("fails fast with the variable name, without printing the value", () => {
     expect(() => loadConfig({ ...base, DATABASE_URL: "not a url", PORT: "-1" })).toThrow(/DATABASE_URL[\s\S]*PORT|PORT[\s\S]*DATABASE_URL/);
     expect(() => loadConfig({ ...base, DATABASE_URL: "secret-ish" })).not.toThrow(/secret-ish/);
+  });
+
+  it("reads ADMIN_TOKEN, treats an empty one as off, and rejects a short one without printing it", () => {
+    const token = "a".repeat(32);
+    expect(loadConfig({ ...base, ADMIN_TOKEN: token }).adminToken).toBe(token);
+    expect(loadConfig({ ...base, ADMIN_TOKEN: "  " }).adminToken).toBeUndefined();
+    expect(() => loadConfig({ ...base, ADMIN_TOKEN: "too-short-token" })).toThrow(/ADMIN_TOKEN/);
+    expect(() => loadConfig({ ...base, ADMIN_TOKEN: "too-short-token" })).not.toThrow(/too-short-token/);
   });
 });

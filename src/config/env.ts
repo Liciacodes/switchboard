@@ -19,6 +19,12 @@ const EnvSchema = z.object({
   RATE_LIMIT_PER_MINUTE: positiveInt(60),
   RATE_LIMIT_PER_DAY: positiveInt(5_000),
   CACHE_TTL_SECONDS: positiveInt(3_600),
+  // Empty or unset turns the admin API off. The message never includes the value.
+  ADMIN_TOKEN: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || v.length >= 32, "ADMIN_TOKEN must be at least 32 characters, or empty to turn the admin API off")
+    .optional(),
 });
 
 export interface Config {
@@ -36,6 +42,8 @@ export interface Config {
   };
   rateLimit: { perMinute: number; perDay: number };
   cache: { ttlSeconds: number };
+  /** Bearer token for the /admin endpoints. undefined = admin API off. */
+  adminToken: string | undefined;
 }
 
 /**
@@ -72,5 +80,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     rateLimit: { perMinute: e.RATE_LIMIT_PER_MINUTE, perDay: e.RATE_LIMIT_PER_DAY },
     cache: { ttlSeconds: e.CACHE_TTL_SECONDS },
+    adminToken: e.ADMIN_TOKEN || undefined,
   };
 }

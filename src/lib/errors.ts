@@ -44,7 +44,14 @@ export const badRequest = (message: string, param: string | null = null, code: s
 export const unauthorized = (message = "Invalid or missing API key.") =>
   new ApiError(401, message, "invalid_request_error", "invalid_api_key");
 
-export const notFound = (message = "Not found.") => new ApiError(404, message, "invalid_request_error", "not_found");
+export const adminUnauthorized = () =>
+  new ApiError(401, "Invalid or missing admin token.", "invalid_request_error", "invalid_admin_token");
+
+/** ADMIN_TOKEN is not set, so the admin API is turned off. */
+export const adminDisabled = () =>
+  new ApiError(403, "The admin API is turned off. Set ADMIN_TOKEN to turn it on.", "invalid_request_error", "admin_disabled");
+
+export const notFound =(message = "Not found.") => new ApiError(404, message, "invalid_request_error", "not_found");
 
 export const rateLimited = (message: string, retryAfterSeconds: number) =>
   new ApiError(429, message, "rate_limit_error", "rate_limit_exceeded", null, {

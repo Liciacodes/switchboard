@@ -1,0 +1,65 @@
+// The database layout for Switchboard. Prisma turns this into SQL tables
+// (migrations) and into a typed TypeScript client (src/generated/prisma).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// One API key that an app uses to call Switchboard.
+/// The key itself is never stored: only its SHA-256 hash and a short prefix.
+model ApiKey {
+  id         String     @id @default(uuid()) @db.Uuid
+  /// A label so you know which app owns the key, e.g. "blog-backend".
+  name       String
+  /// First 12 characters of the key (e.g. "sb_AbC123xYz"), safe to show in lists.
+  prefix     String     @unique
+  /// SHA-256 of the full key, as hex. Incoming keys are hashed and looked up here.
+  hash       String     @unique
+  /// Per-key limits. Empty means "use the defaults from the environment".
+  rpmLimit   Int?
+  rpdLimit   Int?
+  /// Set when the key is revoked. A revoked key is rejected with 401.
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+  createdAt  DateTime   @default(now())
+  usageLogs  UsageLog[]
+}
+
+enum UsageStatus {
+  success
+  error
+}
+
+/// One row per provider attempt (failures included), or one row for a cache hit.
+/// Rows from the same incoming request share a requestId.
+model UsageLog {
+  id               String      @id @default(uuid()) @db.Uuid
+  requestId        String
+  apiKeyId         String      @db.Uuid
+  apiKey           ApiKey      @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+  /// Which provider handled the attempt. Empty for a cache hit.
+  provider         String?
+  /// What the caller sent: an alias like "default", or a pinned name like "groq/llama-3.1-8b-instant".
+  requestedModel   String
+  /// The model actually sent to the provider. Same as requestedModel for a cache hit.
+  model            String
+  latencyMs        Int
+  promptTokens     Int?
+  completionTokens Int?
+  cacheHit         Boolean     @default(false)
+  status           UsageStatus
+  /// HTTP status the provider returned, if it returned one (none on a timeout).
+  httpStatus       Int?
+  error            String?
+  createdAt        DateTime    @default(now())
+
+  @@index([apiKeyId, createdAt])
+  @@index([requestId])
+}

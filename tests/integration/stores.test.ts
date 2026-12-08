@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { PrismaKeyStore } from "../../src/stores/keyStore.js";
 import { PrismaUsageStore } from "../../src/stores/usageStore.js";
 import { keyStoreContract } from "../contracts/keyStore.contract.js";
+import { usageStoreContract } from "../contracts/usageStore.contract.js";
 import { resetDatabase, testPrisma } from "./helpers.js";
 
 afterAll(async () => {
@@ -11,6 +12,12 @@ afterAll(async () => {
 keyStoreContract("postgres", async () => {
   await resetDatabase();
   return new PrismaKeyStore(testPrisma());
+});
+
+usageStoreContract("postgres", async () => {
+  await resetDatabase();
+  const key = await new PrismaKeyStore(testPrisma()).create({ name: "contract", prefix: "sb_contract01", hash: "contract-hash" });
+  return { store: new PrismaUsageStore(testPrisma()), apiKeyId: key.id };
 });
 
 describe("PrismaUsageStore", () => {

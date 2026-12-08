@@ -5,8 +5,10 @@ import { modelAliases as defaultAliases, type ModelAliases } from "./config/mode
 import type { Redis } from "./db/redis.js";
 import { ApiError, notFound, toApiError } from "./lib/errors.js";
 import { logger } from "./lib/logger.js";
+import { requireAdminToken } from "./middleware/adminAuth.js";
 import { providerFactories } from "./providers/registry.js";
 import type { Provider } from "./providers/types.js";
+import { adminRoutes } from "./routes/admin.js";
 import { chatRoutes } from "./routes/chat.js";
 import { healthRoutes } from "./routes/health.js";
 import { ResponseCache } from "./services/cache.js";
@@ -52,6 +54,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use(express.json({ limit: "1mb" }));
 
   app.use(healthRoutes({ checkDatabase: deps.checkDatabase, redis: deps.redis }));
+  app.use("/admin", requireAdminToken(deps.config.adminToken), adminRoutes({ keyStore: deps.keyStore, usageStore: deps.usageStore }));
   app.use(
     chatRoutes({
       config: deps.config,

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { MemoryUsageStore, truncateError, type UsageEntry } from "../src/stores/usageStore.js";
+import { usageStoreContract } from "./contracts/usageStore.contract.js";
+
+usageStoreContract("memory", async () => ({ store: new MemoryUsageStore(), apiKeyId: "key-1" }));
 
 const entry: UsageEntry = {
   requestId: "req-1",
@@ -20,7 +23,7 @@ describe("usage store", () => {
   it("records entries with whole-millisecond latency", async () => {
     const store = new MemoryUsageStore();
     await store.record(entry);
-    expect(store.entries).toEqual([{ ...entry, latencyMs: 124 }]);
+    expect(store.entries).toEqual([{ ...entry, latencyMs: 124, id: expect.any(String), createdAt: expect.any(Date) }]);
   });
 
   it("caps very long error messages at 1000 characters", () => {

@@ -1,6 +1,6 @@
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { UsageStore } from "../src/stores/usageStore.js";
+import { MemoryUsageStore, type UsageStore } from "../src/stores/usageStore.js";
 import { hello, makeTestApp } from "./helpers/app.js";
 import { fakeProvider } from "./helpers/providers.js";
 import { makeBrokenRedis } from "./helpers/redis.js";
@@ -296,7 +296,7 @@ describe("POST /v1/chat/completions: failures that must not break requests", () 
 
   it("still answers when the usage log cannot be written, and logs an error", async () => {
     const errors = quiet();
-    const failingStore: UsageStore = { record: () => Promise.reject(new Error("db down")) };
+    const failingStore: UsageStore = Object.assign(new MemoryUsageStore(), { record: () => Promise.reject(new Error("db down")) });
     const t = await makeTestApp({ providers: [fakeProvider("groq")], usageStore: failingStore });
     const { key } = await t.newKey();
 

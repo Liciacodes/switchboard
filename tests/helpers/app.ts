@@ -17,6 +17,7 @@ export const testConfig: Config = {
   providers: { order: ["groq", "gemini", "openrouter"], timeoutMs: 200, apiKeys: {} },
   rateLimit: { perMinute: 100, perDay: 1000 },
   cache: { ttlSeconds: 60 },
+  adminToken: undefined,
 };
 
 export const testAliases: ModelAliases = {
@@ -32,12 +33,14 @@ export async function makeTestApp(options: {
   redis?: Redis;
   usageStore?: UsageStore;
   checkDatabase?: () => Promise<unknown>;
+  /** Turns the admin API on with this token. */
+  adminToken?: string;
 }) {
   const keyStore = new MemoryKeyStore();
   const usage = new MemoryUsageStore();
   const redis = options.redis ?? (await makeMockRedis());
   const app = createApp({
-    config: testConfig,
+    config: { ...testConfig, adminToken: options.adminToken },
     keyStore,
     usageStore: options.usageStore ?? usage,
     redis,

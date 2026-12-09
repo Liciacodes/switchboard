@@ -68,6 +68,22 @@ export const createMistral: ProviderFactory = ({ apiKey, fetch }) =>
 
 And one line in [src/providers/registry.ts](src/providers/registry.ts): `mistral: createMistral,`. Then set `MISTRAL_API_KEY`, add `mistral` to `PROVIDER_ORDER`, and give it a model under each alias in `models.ts`.
 
+## Dashboard
+
+A small admin dashboard in [dashboard/](dashboard/) (Next.js): an overview of traffic, key management, and recent requests. It talks to Switchboard's `/admin` endpoints from its server only, so the admin token never reaches the browser.
+
+1. Set `ADMIN_TOKEN` in `.env` (32+ characters; `.env.example` shows how to generate one) and restart: `docker compose up -d --build`.
+2. Copy `dashboard/.env.example` to `dashboard/.env.local` and put the same token in it.
+3. Run it:
+
+```sh
+cd dashboard
+npm install
+npm run dev        # http://localhost:3001
+```
+
+**The dashboard has no login.** Anyone who can open it can create and revoke keys, so run it only on your own machine. Add a login before deploying it anywhere.
+
 ## Known limitations
 
 - **A 400 or 422 from a provider stops the request, with no fallback.** These usually mean the request itself is wrong. But if only one provider rejects a parameter that the others accept, the caller gets that error instead of trying the next provider.

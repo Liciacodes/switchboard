@@ -1,6 +1,7 @@
-# Runs on every push and pull request:
-# install -> generate Prisma client -> type check -> unit tests
-# -> apply migrations -> integration tests against real Postgres and Redis.
+# Runs on every push and pull request. Two jobs, in parallel:
+#   test:      install -> generate Prisma client -> type check -> unit tests
+#              -> apply migrations -> integration tests against real Postgres and Redis.
+#   dashboard: install -> type check -> production build of dashboard/.
 #
 # Postgres and Redis run as service containers next to the job. The
 # password below only exists inside this throwaway CI database.
@@ -73,3 +74,29 @@ jobs:
 
       - name: Integration tests (real Postgres and Redis)
         run: npm run test:integration
+
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: dashboard
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      # No SWITCHBOARD_URL or ADMIN_TOKEN needed: pages render per request, not at build time.
+      - name: Build
+        run: npm run build

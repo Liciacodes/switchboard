@@ -47,3 +47,47 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 export function getUsageSummary(days = 7): Promise<UsageSummary> {
   return call(`/admin/usage/summary?days=${days}`);
 }
+
+export interface ApiKey {
+  id: string;
+  name: string;
+  prefix: string;
+  rpmLimit: number | null;
+  rpdLimit: number | null;
+  revokedAt: string | null;
+  lastUsedAt: string | null;
+  createdAt: string;
+}
+
+export async function listKeys(): Promise<ApiKey[]> {
+  return (await call<{ keys: ApiKey[] }>("/admin/keys")).keys;
+}
+
+/** Returns the full key: the only time it is ever available. */
+export function createKey(input: { name: string; rpmLimit?: number; rpdLimit?: number }): Promise<{ key: string; record: ApiKey }> {
+  return call("/admin/keys", { method: "POST", body: JSON.stringify(input) });
+}
+
+export async function revokeKey(id: string): Promise<ApiKey> {
+  return (await call<{ record: ApiKey }>(`/admin/keys/${encodeURIComponent(id)}/revoke`, { method: "POST" })).record;
+}
+
+/** One usage entry: a provider attempt, or a cache hit. Attempts of one request share requestId. */
+export interface UsageRow {
+  id: string;
+  requestId: string;
+  createdAt: string;
+  key: { id: string; name: string; prefix: string } | null;
+  requestedModel: string;
+  model: string;
+  provider: string | null;
+  status: "success" | "error";
+  httpStatus: number | null;
+  latencyMs: number;
+  cacheHit: boolean;
+  error: string | null;
+}
+
+export async function getRecentUsage(limit = 50): Promise<UsageRow[]> {
+  return (await call<{ rows: UsageRow[] }>(`/admin/usage/recent?limit=${limit}`)).rows;
+}

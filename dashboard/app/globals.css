@@ -87,6 +87,21 @@ body {
   }
 }
 
+/* A box that slides open when it appears (the new key). The child needs min-h-0 + overflow-hidden. */
+.slide-open {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease-out;
+}
+@starting-style {
+  .slide-open {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
 /* Loading placeholders: one highlight sweeps across once, then they stay still. */
 .skeleton {
   background: linear-gradient(100deg, #eceef1 40%, #f8f9fa 50%, #eceef1 60%) 0 0 / 300% 100%;

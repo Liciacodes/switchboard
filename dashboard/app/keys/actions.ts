@@ -1,12 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { isLoggedIn } from "@/lib/auth";
 import { createKey, revokeKey, SwitchboardError } from "@/lib/switchboard";
 
 /*
  * Server Actions: these run on the dashboard's server, never in the browser,
  * so the admin token stays there. The page calls them through forms.
+ *
+ * Anyone can send a request to a server action, whatever the page shows, so
+ * each one checks the login cookie itself before doing anything.
  */
+
+const NOT_LOGGED_IN = "Log in to manage keys.";
 
 export type CreateKeyState =
   | { status: "idle" }
@@ -14,6 +20,8 @@ export type CreateKeyState =
   | { status: "error"; message: string };
 
 export async function createKeyAction(_prev: CreateKeyState, form: FormData): Promise<CreateKeyState> {
+  if (!(await isLoggedIn())) return { status: "error", message: NOT_LOGGED_IN };
+
   const name = String(form.get("name") ?? "").trim();
   if (!name) return { status: "error", message: "Give the key a name." };
   const rpmLimit = optionalLimit(form.get("rpm"));
@@ -33,9 +41,12 @@ export async function createKeyAction(_prev: CreateKeyState, form: FormData): Pr
   }
 }
 
-export async function revokeKeyAction(id: string): Promise<void> {
+export async function revokeKeyAction(id: string): Promise<{ error: string | null }> {
+  if (!(await isLoggedIn())) return { error: NOT_LOGGED_IN };
+
   await revokeKey(id);
   revalidatePath("/keys");
+  return { error: null };
 }
 
 /** Empty = use Switchboard's defaults. (Checked here because NaN would reach Switchboard as null, i.e. "default".) */

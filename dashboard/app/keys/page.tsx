@@ -1,10 +1,14 @@
+import Link from "next/link";
 import { CreateKeyForm } from "@/components/CreateKeyForm";
 import { RevokeButton } from "@/components/RevokeButton";
+import { isLoggedIn } from "@/lib/auth";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { listKeys, type ApiKey } from "@/lib/switchboard";
 
+// Visitors see the list only. Creating and revoking keys needs the admin login
+// (and the actions check it again themselves).
 export default async function KeysPage() {
-  const keys = await listKeys();
+  const [keys, canManage] = await Promise.all([listKeys(), isLoggedIn()]);
 
   return (
     <div className="space-y-6">
@@ -13,18 +17,30 @@ export default async function KeysPage() {
         <p className="mt-1 text-sm text-muted">Times in UTC</p>
       </div>
 
-      <CreateKeyForm />
+      {canManage ? (
+        <CreateKeyForm />
+      ) : (
+        <section className="panel flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <p className="text-sm text-muted">You&apos;re viewing as a visitor. Creating and revoking keys needs the admin login.</p>
+          <Link
+            href="/login"
+            className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-control border border-line px-4 text-sm font-medium transition-colors duration-150 hover:bg-subtle"
+          >
+            Log in
+          </Link>
+        </section>
+      )}
 
       <section className="panel">
         <h2 className="border-b border-line px-5 py-4 text-sm font-medium sm:px-6">
           {keys.length} {keys.length === 1 ? "key" : "keys"}
         </h2>
         {keys.length === 0 ? (
-          <p className="px-5 py-8 text-sm text-muted sm:px-6">No keys yet. Create one above.</p>
+          <p className="px-5 py-8 text-sm text-muted sm:px-6">{canManage ? "No keys yet. Create one above." : "No keys yet."}</p>
         ) : (
           <ul className="divide-y divide-line">
             {keys.map((key) => (
-              <KeyRow key={key.id} apiKey={key} />
+              <KeyRow key={key.id} apiKey={key} canManage={canManage} />
             ))}
           </ul>
         )}
@@ -33,7 +49,7 @@ export default async function KeysPage() {
   );
 }
 
-function KeyRow({ apiKey: k }: { apiKey: ApiKey }) {
+function KeyRow({ apiKey: k, canManage }: { apiKey: ApiKey; canManage: boolean }) {
   const revoked = k.revokedAt !== null;
   return (
     <li
@@ -68,7 +84,7 @@ function KeyRow({ apiKey: k }: { apiKey: ApiKey }) {
               <span aria-hidden className="size-2 rounded-full bg-ok" />
               Active
             </span>
-            <RevokeButton id={k.id} name={k.name} />
+            {canManage && <RevokeButton id={k.id} name={k.name} />}
           </span>
         )}
       </div>

@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import Link from "next/link";
 import { LogoMark } from "@/components/LogoMark";
+import { LogoutButton } from "@/components/LogoutButton";
 import { Nav } from "@/components/Nav";
 import { ProvidersStatus } from "@/components/ProvidersStatus";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { isDemo } from "@/lib/auth";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -32,10 +34,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <LogoMark />
               <span className="text-[17px] font-semibold tracking-tight">Switchboard</span>
             </Link>
+            {isDemo() && (
+              <span
+                title="This dashboard shows made-up demo traffic, not real usage."
+                className="-ml-5 rounded-full border border-amber/30 bg-amber/10 px-2 py-0.5 text-xs font-medium text-amber"
+              >
+                Demo data
+              </span>
+            )}
             {/* On phones the nav drops to its own row under the logo. */}
             <Nav className="order-last -mx-2 w-full sm:order-none sm:mx-0 sm:w-auto" />
             <div className="ml-auto flex items-center gap-3 sm:gap-4">
               <ProvidersStatus />
+              <LogoutButton />
               <ThemeToggle />
             </div>
           </div>

@@ -1,15 +1,17 @@
 /**
  * One colour per provider, like the cords on an old telephone switchboard.
- * A provider added later gets grey until it is given a colour here.
+ * The colours are CSS variables (see globals.css) so they adjust in dark mode.
+ * A provider added later gets grey until it is given a colour here and there.
  */
 const providers: Record<string, { label: string; color: string }> = {
-  groq: { label: "Groq", color: "#E8590C" },
-  gemini: { label: "Gemini", color: "#3B5BDB" },
-  openrouter: { label: "OpenRouter", color: "#7048E8" },
+  groq: { label: "Groq", color: "var(--cord-groq)" },
+  gemini: { label: "Gemini", color: "var(--cord-gemini)" },
+  openrouter: { label: "OpenRouter", color: "var(--cord-openrouter)" },
 };
 
-export const CACHE = { label: "Cache", color: "#2B8A3E" };
+export const CACHE = { label: "Cache", color: "var(--cord-cache)" };
+export const NO_ANSWER = { label: "No answer", color: "var(--cord-error)" };
 
 export function providerStyle(name: string): { label: string; color: string } {
-  return providers[name] ?? { label: name, color: "#868E96" };
+  return providers[name] ?? { label: name, color: "var(--cord-other)" };
 }

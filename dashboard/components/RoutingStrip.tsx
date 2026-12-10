@@ -26,7 +26,7 @@ export function RoutingStrip({ summary }: { summary: UsageSummary }) {
       <div
         role="img"
         aria-label={answered ? `Answered by: ${shown.map((s) => `${s.label} ${share(s.count)}%`).join(", ")}` : "No answered requests yet"}
-        className="flex h-3 gap-[2px] overflow-hidden rounded-full bg-canvas"
+        className="flex h-3 gap-[2px] overflow-hidden rounded-full bg-subtle"
       >
         {shown.map((s, i) => (
           <div

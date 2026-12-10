@@ -9,10 +9,10 @@ const links = [
   { href: "/requests", label: "Requests" },
 ];
 
-export function Nav() {
+export function Nav({ className = "" }: { className?: string }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Main" className="-mx-2 flex gap-1">
+    <nav aria-label="Main" className={`flex gap-1 ${className}`}>
       {links.map(({ href, label }) => {
         const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
         return (
@@ -20,8 +20,8 @@ export function Nav() {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-md px-3 py-1.5 text-sm transition-colors duration-150 ${
-              active ? "bg-canvas font-medium text-ink" : "text-muted hover:bg-canvas hover:text-ink"
+            className={`rounded-control px-3.5 py-2 text-[15px] transition-colors duration-150 ${
+              active ? "bg-subtle font-medium text-ink" : "text-muted hover:bg-subtle hover:text-ink"
             }`}
           >
             {label}

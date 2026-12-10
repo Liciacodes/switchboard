@@ -6,12 +6,44 @@ import { connection } from "next/server";
  * if a browser component ever imports this file, so ADMIN_TOKEN cannot leak.
  */
 
+export type Range = "24h" | "7d" | "30d";
+
+export interface UsageTotals {
+  requests: number;
+  errors: number;
+  cacheHits: number;
+  cacheHitRate: number;
+  avgLatencyMs: number | null;
+  minLatencyMs: number | null;
+  maxLatencyMs: number | null;
+  /** Requests that tried more than one provider. */
+  fallbacks: number;
+  fallbacksAnswered: number;
+}
+
+/** One hour (24h range) or one UTC day. */
+export interface UsageBucket {
+  start: string;
+  requests: number;
+  cacheHits: number;
+  errors: number;
+  fallbacks: number;
+  avgLatencyMs: number | null;
+  answeredBy: Record<string, number>;
+}
+
 export interface UsageSummary {
-  days: number;
+  range: Range;
+  bucket: "hour" | "day";
   since: string;
-  totals: { requests: number; errors: number; cacheHits: number; cacheHitRate: number; avgLatencyMs: number | null };
+  until: string;
+  totals: UsageTotals;
+  /** The same-length window just before, for "vs previous". */
+  previous: UsageTotals;
   byProvider: { provider: string; answered: number; failedAttempts: number }[];
-  perDay: { date: string; requests: number; cacheHits: number; errors: number }[];
+  buckets: UsageBucket[];
+  fallbackRoutes: { from: string; to: string | null; requests: number }[];
+  topKeys: { key: { id: string; name: string; prefix: string } | null; requests: number }[];
 }
 
 export class SwitchboardError extends Error {
@@ -44,8 +76,8 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await res.json()) as T;
 }
 
-export function getUsageSummary(days = 7): Promise<UsageSummary> {
-  return call(`/admin/usage/summary?days=${days}`);
+export function getUsageSummary(range: Range = "7d"): Promise<UsageSummary> {
+  return call(`/admin/usage/summary?range=${range}`);
 }
 
 export interface ApiKey {
@@ -90,4 +122,9 @@ export interface UsageRow {
 
 export async function getRecentUsage(limit = 50): Promise<UsageRow[]> {
   return (await call<{ rows: UsageRow[] }>(`/admin/usage/recent?limit=${limit}`)).rows;
+}
+
+/** Every provider Switchboard knows, in PROVIDER_ORDER first, and whether it has an API key. */
+export async function getProviders(): Promise<{ name: string; configured: boolean }[]> {
+  return (await call<{ providers: { name: string; configured: boolean }[] }>("/admin/providers")).providers;
 }

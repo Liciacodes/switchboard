@@ -37,7 +37,7 @@ function KeyRow({ apiKey: k }: { apiKey: ApiKey }) {
   const revoked = k.revokedAt !== null;
   return (
     <li
-      className={`grid gap-x-6 gap-y-2 px-5 py-4 transition-colors duration-150 hover:bg-canvas/60 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:px-6 ${revoked ? "text-muted" : ""}`}
+      className={`grid gap-x-6 gap-y-2 px-5 py-4 transition-colors duration-150 hover:bg-subtle/60 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:px-6 ${revoked ? "text-muted" : ""}`}
     >
       <div className="min-w-0">
         <p className="truncate font-medium">{k.name}</p>

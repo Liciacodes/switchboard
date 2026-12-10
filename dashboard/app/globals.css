@@ -1,31 +1,138 @@
 @import "tailwindcss";
 
-@theme {
-  --color-canvas: #f6f7f9;
-  --color-panel: #ffffff;
-  --color-ink: #14181f;
+/*
+ * Colour tokens. Light by default; dark when the system asks for it (unless the
+ * theme toggle chose light), or when the toggle chose dark. The toggle sets
+ * data-theme on <html>; with no data-theme the page follows the system.
+ *
+ * Providers are coloured cords, like on an old telephone switchboard. The same
+ * colours mean the same thing everywhere: orange = Groq, blue = Gemini,
+ * purple = OpenRouter, green = cache, red = no answer.
+ */
+:root {
+  color-scheme: light;
+  --canvas: #f5f6f8;
+  --panel: #ffffff;
+  --subtle: #eef0f3;
+  --ink: #14181f;
   /* Secondary text: 5.9:1 on white. */
-  --color-muted: #5c6470;
-  --color-line: #e3e6eb;
-  --color-ok: #2b8a3e;
-  --color-err: #c92a2a;
+  --muted: #5c6470;
+  --line: #e3e6eb;
+  --shadow: 0 1px 2px rgb(20 24 31 / 0.04);
+  --shadow-hover: 0 1px 2px rgb(20 24 31 / 0.04), 0 6px 16px -6px rgb(20 24 31 / 0.1);
+
+  --cord-groq: #e8590c;
+  --cord-gemini: #3b5bdb;
+  --cord-openrouter: #9c36b5;
+  --cord-cache: #2b8a3e;
+  --cord-error: #c92a2a;
+  --cord-other: #868e96;
+}
+
+/* Dark: the cords are lifted a little so they stay clear on the dark panels. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --canvas: #0e1116;
+    --panel: #161a21;
+    --subtle: #1f252e;
+    --ink: #e9ecf1;
+    --muted: #9aa3b0;
+    --line: #2a313b;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+    --shadow-hover: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 20px -8px rgb(0 0 0 / 0.6);
+
+    --cord-groq: #f76b25;
+    --cord-gemini: #5c7cf0;
+    --cord-openrouter: #b552cf;
+    --cord-cache: #37a04f;
+    --cord-error: #e5484d;
+    --cord-other: #7d8590;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0e1116;
+  --panel: #161a21;
+  --subtle: #1f252e;
+  --ink: #e9ecf1;
+  --muted: #9aa3b0;
+  --line: #2a313b;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-hover: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 20px -8px rgb(0 0 0 / 0.6);
+
+  --cord-groq: #f76b25;
+  --cord-gemini: #5c7cf0;
+  --cord-openrouter: #b552cf;
+  --cord-cache: #37a04f;
+  --cord-error: #e5484d;
+  --cord-other: #7d8590;
 }
 
 @theme inline {
-  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-subtle: var(--subtle);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-ok: var(--cord-cache);
+  --color-err: var(--cord-error);
+  --color-groq: var(--cord-groq);
+  --color-gemini: var(--cord-gemini);
+  --color-openrouter: var(--cord-openrouter);
+
+  /* One radius scale: cards, controls (buttons, inputs, nav pills), and pills use rounded-full. */
+  --radius-card: 14px;
+  --radius-control: 10px;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 body {
-  background: var(--color-canvas);
-  color: var(--color-ink);
+  background: var(--canvas);
+  color: var(--ink);
 }
 
-/* White panel with a thin border and a barely-there shadow. */
+/* A card: panel colour, thin border, barely-there shadow. */
 @utility panel {
-  border: 1px solid var(--color-line);
-  border-radius: 8px;
-  background: var(--color-panel);
-  box-shadow: 0 1px 2px rgb(20 24 31 / 0.04);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+/* Cards you can look at closely lift a little on hover (pointer devices only, so taps don't leave it stuck). */
+@utility panel-hover {
+  transition:
+    box-shadow 200ms ease-out,
+    border-color 200ms ease-out;
+  @media (hover: hover) {
+    &:hover {
+      box-shadow: var(--shadow-hover);
+      border-color: color-mix(in srgb, var(--line), var(--ink) 12%);
+    }
+  }
+}
+
+/* The theme toggle shows "Dark" while the page is light, and "Light" while it is dark. */
+.when-dark {
+  display: none;
+}
+:root[data-theme="dark"] .when-dark {
+  display: inline-flex;
+}
+:root[data-theme="dark"] .when-light {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .when-dark {
+    display: inline-flex;
+  }
+  :root:not([data-theme="light"]) .when-light {
+    display: none;
+  }
 }
 
 /*
@@ -104,7 +211,7 @@ body {
 
 /* Loading placeholders: one highlight sweeps across once, then they stay still. */
 .skeleton {
-  background: linear-gradient(100deg, #eceef1 40%, #f8f9fa 50%, #eceef1 60%) 0 0 / 300% 100%;
+  background: linear-gradient(100deg, var(--subtle) 40%, var(--panel) 50%, var(--subtle) 60%) 0 0 / 300% 100%;
   border-radius: 6px;
   transition: background-position 1200ms ease-in-out;
 }

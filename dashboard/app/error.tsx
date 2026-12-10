@@ -12,7 +12,7 @@ export default function ErrorPage() {
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="mt-5 rounded-md border border-line px-3 py-1.5 text-sm transition-colors duration-150 hover:bg-canvas"
+        className="mt-5 rounded-control border border-line px-3 py-1.5 text-sm transition-colors duration-150 hover:bg-subtle"
       >
         Try again
       </button>

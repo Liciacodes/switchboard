@@ -8,11 +8,11 @@ export function RevokeButton({ id, name }: { id: string; name: string }) {
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  const button = "rounded-md px-3 py-1.5 text-sm transition-colors duration-150";
+  const button = "rounded-control px-3 py-1.5 text-sm transition-colors duration-150";
 
   if (!confirming) {
     return (
-      <button type="button" onClick={() => setConfirming(true)} className={`${button} border border-line hover:bg-canvas`}>
+      <button type="button" onClick={() => setConfirming(true)} className={`${button} border border-line hover:bg-subtle`}>
         Revoke
       </button>
     );
@@ -28,7 +28,7 @@ export function RevokeButton({ id, name }: { id: string; name: string }) {
       >
         {pending ? "Revoking…" : "Revoke key"}
       </button>
-      <button type="button" disabled={pending} onClick={() => setConfirming(false)} className={`${button} text-muted hover:bg-canvas hover:text-ink`}>
+      <button type="button" disabled={pending} onClick={() => setConfirming(false)} className={`${button} text-muted hover:bg-subtle hover:text-ink`}>
         Cancel
       </button>
     </span>

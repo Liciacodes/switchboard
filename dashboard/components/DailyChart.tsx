@@ -1,13 +1,12 @@
 import type { CSSProperties } from "react";
 import { formatDay, formatNumber } from "@/lib/format";
-import type { UsageSummary } from "@/lib/switchboard";
 
 /**
  * Requests per day as plain HTML bars (no chart library). Bars grow up once on
  * load; hovering or focusing a bar shows that day's numbers. A hidden table
  * carries the same data for screen readers.
  */
-export function DailyChart({ days }: { days: UsageSummary["perDay"] }) {
+export function DailyChart({ days }: { days: { date: string; requests: number; cacheHits: number; errors: number }[] }) {
   const max = niceMax(Math.max(0, ...days.map((d) => d.requests)));
   const labelEvery = Math.ceil(days.length / 10);
 
@@ -31,7 +30,7 @@ export function DailyChart({ days }: { days: UsageSummary["perDay"] }) {
                   style={{ height: `${height}%`, "--delay": `${i * 40}ms` } as CSSProperties}
                 />
                 <div
-                  className={`pointer-events-none absolute z-10 w-max rounded-md border border-line bg-panel px-3 py-2 text-xs opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 ${align}`}
+                  className={`pointer-events-none absolute z-10 w-max rounded-control border border-line bg-panel px-3 py-2 text-xs opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 ${align}`}
                   style={{ bottom: `calc(${height}% + 8px)` }}
                 >
                   <p className="font-medium">{formatDay(d.date)}</p>

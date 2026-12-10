@@ -4,7 +4,7 @@ import { StatCard } from "@/components/StatCard";
 import { getUsageSummary } from "@/lib/switchboard";
 
 export default async function OverviewPage() {
-  const summary = await getUsageSummary(7);
+  const summary = await getUsageSummary("7d");
   const { totals } = summary;
 
   return (
@@ -15,7 +15,7 @@ export default async function OverviewPage() {
       </div>
 
       <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatCard label="Requests today" value={summary.perDay.at(-1)?.requests ?? 0} />
+        <StatCard label="Requests today" value={summary.buckets.at(-1)?.requests ?? 0} />
         <StatCard label="Requests, 7 days" value={totals.requests} />
         <StatCard label="Cache hit rate" value={totals.requests ? totals.cacheHitRate * 100 : null} unit="%" />
         <StatCard label="Avg response time" value={totals.avgLatencyMs} unit="ms" />
@@ -28,7 +28,7 @@ export default async function OverviewPage() {
 
       <section className="panel p-5 sm:p-6">
         <h2 className="mb-5 text-sm font-medium">Requests per day</h2>
-        <DailyChart days={summary.perDay} />
+        <DailyChart days={summary.buckets.map((b) => ({ ...b, date: b.start.slice(0, 10) }))} />
       </section>
     </div>
   );

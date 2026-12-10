@@ -49,7 +49,7 @@ export default async function RequestsPage() {
 function Row({ row }: { row: UsageRow }) {
   const ok = row.status === "success";
   return (
-    <tr className="transition-colors duration-150 hover:bg-canvas/60" title={`Request ${row.requestId}`}>
+    <tr className="transition-colors duration-150 hover:bg-subtle/60" title={`Request ${row.requestId}`}>
       <td className="px-5 py-3 whitespace-nowrap text-muted tabular-nums sm:px-6">{formatDateTime(row.createdAt)}</td>
       <td className="max-w-40 px-3 py-3">
         {row.key ? (

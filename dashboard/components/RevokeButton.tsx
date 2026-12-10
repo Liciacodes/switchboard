@@ -8,7 +8,7 @@ export function RevokeButton({ id, name }: { id: string; name: string }) {
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  const button = "rounded-control px-3 py-1.5 text-sm transition-colors duration-150";
+  const button = "min-h-10 rounded-control px-3 py-1.5 text-sm transition-colors duration-150";
 
   if (!confirming) {
     return (

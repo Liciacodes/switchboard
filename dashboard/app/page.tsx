@@ -111,7 +111,7 @@ function TrendLine({ trend: t, previous }: { trend: ReturnType<typeof trend>; pr
     case "down":
       return (
         <>
-          <span className={`font-medium ${t.kind === "up" ? "text-ok" : "text-ink"}`}>
+          <span className={`font-medium ${t.kind === "up" ? "text-ok-text" : "text-ink"}`}>
             <span aria-hidden>{t.kind === "up" ? "↑" : "↓"}</span> {t.percent}%
             <span className="sr-only">{t.kind === "up" ? " more" : " fewer"}</span>
           </span>{" "}

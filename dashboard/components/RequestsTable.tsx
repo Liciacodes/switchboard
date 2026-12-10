@@ -8,7 +8,7 @@ import { StatusPill } from "./StatusPill";
 /**
  * One row per request. The whole row is a link that opens the drawer
  * (?request=<id>); the link sits in the first cell and stretches over the row.
- * Phones get stacked rows instead of a wide table.
+ * Below 1024px it becomes stacked rows instead of a wide table.
  */
 export function RequestsTable({ requests, selected, href }: { requests: RequestRecord[]; selected: string | null; href: (id: string) => string }) {
   const today = new Date().toISOString().slice(0, 10);
@@ -16,7 +16,7 @@ export function RequestsTable({ requests, selected, href }: { requests: RequestR
 
   return (
     <>
-      <table className="hidden w-full text-left text-[15px] md:table">
+      <table className="hidden w-full text-left text-[15px] lg:table">
         <thead className="border-b border-line text-sm text-muted">
           <tr>
             <th scope="col" className="py-3.5 pr-3 pl-6 font-medium">Time</th>
@@ -60,7 +60,7 @@ export function RequestsTable({ requests, selected, href }: { requests: RequestR
         </tbody>
       </table>
 
-      <ul className="divide-y divide-line md:hidden">
+      <ul className="divide-y divide-line lg:hidden">
         {requests.map((r) => (
           <li key={r.requestId}>
             <Link

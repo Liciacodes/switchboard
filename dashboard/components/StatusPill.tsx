@@ -2,7 +2,7 @@ import { statusPill } from "@/lib/trace";
 import type { RequestRecord } from "@/lib/switchboard";
 
 const tones = {
-  ok: "bg-ok/10 text-ok",
+  ok: "bg-ok/10 text-ok-text",
   error: "bg-err/10 text-err",
   // Amber, not orange: orange means Groq.
   fallback: "bg-amber/12 text-amber",

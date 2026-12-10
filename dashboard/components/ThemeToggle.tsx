@@ -22,7 +22,7 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line px-3 text-sm transition-colors duration-150 hover:bg-subtle"
+      className="inline-flex h-10 items-center gap-1.5 rounded-control border border-line px-3 text-sm transition-colors duration-150 hover:bg-subtle"
     >
       <span className="when-light inline-flex items-center gap-1.5">
         <svg aria-hidden viewBox="0 0 16 16" className="size-3.5">

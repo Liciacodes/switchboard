@@ -15,7 +15,7 @@ export function RangeSwitcher({ current }: { current: Range }) {
             scroll={false}
             aria-current={active ? "page" : undefined}
             aria-label={`Show ${period}`}
-            className={`min-w-14 rounded-[7px] px-3.5 py-1.5 text-center text-[15px] tabular-nums transition-colors duration-150 ${
+            className={`min-w-14 rounded-[7px] px-3.5 py-2 text-center text-[15px] tabular-nums transition-colors duration-150 ${
               active ? "bg-ink font-medium text-panel" : "text-muted hover:bg-subtle hover:text-ink"
             }`}
           >

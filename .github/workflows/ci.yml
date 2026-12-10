@@ -1,7 +1,7 @@
 # Runs on every push and pull request. Two jobs, in parallel:
 #   test:      install -> generate Prisma client -> type check -> unit tests
 #              -> apply migrations -> integration tests against real Postgres and Redis.
-#   dashboard: install -> type check -> production build of dashboard/.
+#   dashboard: install -> type check -> unit tests -> production build of dashboard/.
 #
 # Postgres and Redis run as service containers next to the job. The
 # password below only exists inside this throwaway CI database.
@@ -96,6 +96,9 @@ jobs:
 
       - name: Type check
         run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
 
       # No SWITCHBOARD_URL or ADMIN_TOKEN needed: pages render per request, not at build time.
       - name: Build

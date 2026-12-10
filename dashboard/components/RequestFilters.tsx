@@ -73,7 +73,7 @@ export function RequestFilters({ filters, providers, keys }: { filters: Filters;
 function Select({ label, value, options, onChange }: { label: string; value: string; options: Option[]; onChange: (v: string | undefined) => void }) {
   const current = options.find((o) => o.value === value) ?? options[0]!;
   return (
-    <label className="relative flex h-11 min-w-0 items-center gap-1 rounded-control border border-line bg-panel pr-9 pl-4 text-[15px] transition-colors duration-150 focus-within:border-ink hover:bg-subtle">
+    <label className="relative flex h-11 min-w-0 items-center gap-1 rounded-control border border-line bg-panel pr-9 pl-4 text-[15px] transition-colors duration-150 focus-within:border-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink hover:bg-subtle">
       <span className="text-muted">{label}:</span>
       <span className="truncate font-semibold">{current.label}</span>
       <svg aria-hidden viewBox="0 0 16 16" className="absolute right-3.5 size-3.5 text-muted">

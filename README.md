@@ -70,7 +70,13 @@ And one line in [src/providers/registry.ts](src/providers/registry.ts): `mistral
 
 ## Dashboard
 
-A small admin dashboard in [dashboard/](dashboard/) (Next.js): an overview of traffic, key management, and recent requests. It talks to Switchboard's `/admin` endpoints from its server only, so the admin token never reaches the browser.
+A small admin dashboard in [dashboard/](dashboard/) (Next.js). It talks to Switchboard's `/admin` endpoints from its server only, so the admin token never reaches the browser.
+
+- **Overview**: requests, cache hit rate, response times and fallbacks for the last 24 hours, 7 days or 30 days, compared with the period before; who answered (cache, each provider, or nobody); requests per hour or day; the busiest keys.
+- **Keys**: create and revoke API keys.
+- **Requests**: one row per request, filtered by provider, status, key, cache or request ID. Click a row to see each attempt as a fallback trace, e.g. Groq timed out, then Gemini answered.
+
+It follows your system's light or dark setting until you pick one with the toggle. The header shows which providers have an API key.
 
 1. Set `ADMIN_TOKEN` in `.env` (32+ characters; `.env.example` shows how to generate one) and restart: `docker compose up -d --build`.
 2. Copy `dashboard/.env.example` to `dashboard/.env.local` and put the same token in it.
@@ -81,6 +87,18 @@ cd dashboard
 npm install
 npm run dev        # http://localhost:3001
 ```
+
+Open it at `localhost`, not `127.0.0.1`: in development, Next.js only serves its scripts to `localhost`, so buttons would not work. `npm test` runs the dashboard's unit tests.
+
+**Demo data.** To try the dashboard without calling any AI provider, fill an empty database on your machine with made-up usage, then point Switchboard at it. From the repo root:
+
+```sh
+export DATABASE_URL=postgresql://user:pass@localhost:5432/empty_db
+npm run db:migrate
+npm run seed:demo -- --yes
+```
+
+It writes three demo keys and about 2,000 requests over 30 days (cache hits, fallbacks, failures). It refuses to run without `--yes`, against a database that isn't on localhost, or against one that already has keys, so it can't mix into real data.
 
 **The dashboard has no login.** Anyone who can open it can create and revoke keys, so run it only on your own machine. Add a login before deploying it anywhere.
 

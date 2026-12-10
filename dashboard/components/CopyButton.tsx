@@ -25,7 +25,7 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
     <button
       type="button"
       onClick={copy}
-      className="inline-flex min-w-24 shrink-0 items-center justify-center gap-1.5 rounded-control border border-line bg-panel px-3 py-1.5 text-sm font-medium transition-colors duration-150 hover:bg-subtle"
+      className="inline-flex min-h-10 min-w-24 shrink-0 items-center justify-center gap-1.5 rounded-control border border-line bg-panel px-3 py-1.5 text-sm font-medium transition-colors duration-150 hover:bg-subtle"
     >
       {state === "copied" ? (
         <>

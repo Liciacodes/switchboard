@@ -20,7 +20,7 @@ export function Nav({ className = "" }: { className?: string }) {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-control px-3.5 py-2 text-[15px] transition-colors duration-150 ${
+            className={`inline-flex min-h-10 items-center rounded-control px-3.5 text-[15px] transition-colors duration-150 ${
               active ? "bg-subtle font-medium text-ink" : "text-muted hover:bg-subtle hover:text-ink"
             }`}
           >

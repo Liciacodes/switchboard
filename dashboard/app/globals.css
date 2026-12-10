@@ -29,6 +29,8 @@
   --cord-other: #868e96;
   /* Fallback pills: amber, so orange keeps meaning Groq. */
   --amber: #b25a00;
+  /* Green for small text (the cache cord is too light for 4.5:1 on a tinted pill). */
+  --ok-text: #1f7330;
 }
 
 /* Dark: the cords are lifted a little so they stay clear on the dark panels. */
@@ -51,6 +53,7 @@
     --cord-error: #e5484d;
     --cord-other: #7d8590;
     --amber: #f0a030;
+    --ok-text: #4cc066;
   }
 }
 :root[data-theme="dark"] {
@@ -71,6 +74,7 @@
   --cord-error: #e5484d;
   --cord-other: #7d8590;
   --amber: #f0a030;
+  --ok-text: #4cc066;
 }
 
 @theme inline {
@@ -86,6 +90,7 @@
   --color-gemini: var(--cord-gemini);
   --color-openrouter: var(--cord-openrouter);
   --color-amber: var(--amber);
+  --color-ok-text: var(--ok-text);
 
   /* One radius scale: cards, controls (buttons, inputs, nav pills), and pills use rounded-full. */
   --radius-card: 14px;
@@ -98,6 +103,12 @@
 body {
   background: var(--canvas);
   color: var(--ink);
+}
+
+/* One keyboard focus ring everywhere (mouse clicks don't show it). */
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 /* A card: panel colour, thin border, barely-there shadow. */

@@ -104,24 +104,51 @@ export async function revokeKey(id: string): Promise<ApiKey> {
   return (await call<{ record: ApiKey }>(`/admin/keys/${encodeURIComponent(id)}/revoke`, { method: "POST" })).record;
 }
 
-/** One usage entry: a provider attempt, or a cache hit. Attempts of one request share requestId. */
-export interface UsageRow {
+/** One usage entry: a provider attempt, or a cache hit. Written when the attempt ends. */
+export interface RequestAttempt {
   id: string;
-  requestId: string;
   createdAt: string;
-  key: { id: string; name: string; prefix: string } | null;
-  requestedModel: string;
-  model: string;
+  /** null for a cache hit. */
   provider: string | null;
+  model: string;
   status: "success" | "error";
   httpStatus: number | null;
   latencyMs: number;
+  promptTokens: number | null;
+  completionTokens: number | null;
   cacheHit: boolean;
+  /** e.g. "timeout: timed out after 15000 ms" or "503: Service Unavailable". */
   error: string | null;
 }
 
-export async function getRecentUsage(limit = 50): Promise<UsageRow[]> {
-  return (await call<{ rows: UsageRow[] }>(`/admin/usage/recent?limit=${limit}`)).rows;
+/** One incoming request with its attempts, oldest first. */
+export interface RequestRecord {
+  requestId: string;
+  requestedModel: string;
+  /** Time of its first entry. */
+  at: string;
+  answeredBy: string | null;
+  ok: boolean;
+  cacheHit: boolean;
+  fallback: boolean;
+  latencyMs: number;
+  attempts: RequestAttempt[];
+  key: { id: string; name: string; prefix: string } | null;
+}
+
+export interface RequestFilters {
+  provider?: string;
+  status?: string;
+  key?: string;
+  cache?: string;
+  q?: string;
+}
+
+/** The newest requests matching the filters (empty filters are left out). */
+export async function getRequests(filters: RequestFilters, limit = 50): Promise<RequestRecord[]> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  for (const [name, value] of Object.entries(filters)) if (value) params.set(name, value);
+  return (await call<{ requests: RequestRecord[] }>(`/admin/usage/requests?${params}`)).requests;
 }
 
 /** Every provider Switchboard knows, in PROVIDER_ORDER first, and whether it has an API key. */

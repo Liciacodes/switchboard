@@ -37,3 +37,11 @@ export function splitMs(ms: number): { value: string; unit: "ms" | "s" } {
   if (ms < 1_000) return { value: formatNumber(Math.round(ms)), unit: "ms" };
   return { value: (ms / 1_000).toFixed(ms < 10_000 ? 1 : 0), unit: "s" };
 }
+
+const clock = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: "UTC" });
+
+/** "09:40:58" (UTC). With `ms`: "09:40:58.104". */
+export function formatTime(date: Date | string, ms = false): string {
+  const d = new Date(date);
+  return ms ? `${clock.format(d)}.${String(d.getUTCMilliseconds()).padStart(3, "0")}` : clock.format(d);
+}

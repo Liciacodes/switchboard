@@ -16,8 +16,10 @@ keyStoreContract("postgres", async () => {
 
 usageStoreContract("postgres", async () => {
   await resetDatabase();
-  const key = await new PrismaKeyStore(testPrisma()).create({ name: "contract", prefix: "sb_contract01", hash: "contract-hash" });
-  return { store: new PrismaUsageStore(testPrisma()), apiKeyId: key.id };
+  const keys = new PrismaKeyStore(testPrisma());
+  const key = await keys.create({ name: "contract", prefix: "sb_contract01", hash: "contract-hash" });
+  const other = await keys.create({ name: "contract-2", prefix: "sb_contract02", hash: "contract-hash-2" });
+  return { store: new PrismaUsageStore(testPrisma()), apiKeyId: key.id, otherApiKeyId: other.id };
 });
 
 describe("PrismaUsageStore", () => {

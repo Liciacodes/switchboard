@@ -54,7 +54,11 @@ export function createApp(deps: AppDeps): express.Express {
   app.use(express.json({ limit: "1mb" }));
 
   app.use(healthRoutes({ checkDatabase: deps.checkDatabase, redis: deps.redis }));
-  app.use("/admin", requireAdminToken(deps.config.adminToken), adminRoutes({ keyStore: deps.keyStore, usageStore: deps.usageStore }));
+  app.use(
+    "/admin",
+    requireAdminToken(deps.config.adminToken),
+    adminRoutes({ keyStore: deps.keyStore, usageStore: deps.usageStore, providers: providerStatus(deps) }),
+  );
   app.use(
     chatRoutes({
       config: deps.config,
@@ -76,6 +80,12 @@ export function createApp(deps: AppDeps): express.Express {
   });
   app.use(errorHandler);
   return app;
+}
+
+/** Every known provider, PROVIDER_ORDER first, and whether it is configured (has an API key). */
+function providerStatus(deps: AppDeps): { name: string; configured: boolean }[] {
+  const names = [...new Set([...deps.config.providers.order, ...Object.keys(providerFactories)])];
+  return names.map((name) => ({ name, configured: deps.providers.some((p) => p.name === name) }));
 }
 
 /** Gives every request an id (or keeps a sensible one the caller sent) and returns it as X-Request-Id. */

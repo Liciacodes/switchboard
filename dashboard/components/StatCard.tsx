@@ -1,21 +1,44 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { formatNumber } from "@/lib/format";
+import { Sparkline } from "./Sparkline";
 
-/** One headline number. It counts up once when the page loads (see .count-up in globals.css). */
-export function StatCard({ label, value, unit }: { label: string; value: number | null; unit?: string }) {
+/**
+ * One headline number with a context line and a sparkline. Whole numbers
+ * count up once when the page loads (see .count-up in globals.css).
+ */
+export function StatCard({
+  label,
+  value,
+  unit,
+  context,
+  spark,
+  sparkColor,
+}: {
+  label: string;
+  /** A number counts up; a string (e.g. "2.1") is shown as is; null shows a dash. */
+  value: number | string | null;
+  unit?: string;
+  context: ReactNode;
+  spark: (number | null)[];
+  sparkColor: string;
+}) {
   return (
-    <div className="panel p-4 sm:p-5">
-      <p className="text-sm text-muted">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+    <div className="panel panel-hover flex flex-col p-5 sm:p-6">
+      <p className="text-sm text-muted sm:text-[15px]">{label}</p>
+      <p className="mt-2 text-4xl font-bold tracking-tight tabular-nums sm:text-[44px] sm:leading-none">
         {value === null ? (
           <span title="No data yet">–</span>
         ) : (
           <>
-            <CountUp value={Math.round(value)} />
-            {unit && <span className="ml-0.5 text-base font-medium text-muted">{unit}</span>}
+            {typeof value === "number" ? <CountUp value={Math.round(value)} /> : value}
+            {unit && <span className="ml-1 text-lg font-medium tracking-normal text-muted sm:text-xl">{unit}</span>}
           </>
         )}
       </p>
+      <p className="mt-3 min-h-5 text-sm text-muted">{context}</p>
+      <div className="mt-auto pt-4">
+        <Sparkline values={spark} color={sparkColor} />
+      </div>
     </div>
   );
 }

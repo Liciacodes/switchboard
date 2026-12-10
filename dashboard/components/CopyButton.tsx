@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 /** Copies text to the clipboard; the label swaps to a "Copied" check for 2 seconds. */
-export function CopyButton({ text }: { text: string }) {
+export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
   useEffect(() => {
@@ -37,10 +37,10 @@ export function CopyButton({ text }: { text: string }) {
       ) : state === "failed" ? (
         "Select & copy"
       ) : (
-        "Copy"
+        label
       )}
       <span className="sr-only" aria-live="polite">
-        {state === "copied" ? "Key copied to clipboard" : ""}
+        {state === "copied" ? "Copied to clipboard" : ""}
       </span>
     </button>
   );

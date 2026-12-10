@@ -128,3 +128,8 @@ export async function getRecentUsage(limit = 50): Promise<UsageRow[]> {
 export async function getProviders(): Promise<{ name: string; configured: boolean }[]> {
   return (await call<{ providers: { name: string; configured: boolean }[] }>("/admin/providers")).providers;
 }
+
+/** Where apps reach Switchboard, for the example curl command. */
+export function switchboardUrl(): string {
+  return (process.env.SWITCHBOARD_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+}

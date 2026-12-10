@@ -194,6 +194,17 @@ body {
   }
 }
 
+/* Sparklines are revealed from left to right once (a clip, so it works at any stretched width). */
+.draw-line {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 900ms cubic-bezier(0.22, 1, 0.36, 1) 150ms;
+}
+@starting-style {
+  .draw-line {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
 /* A box that slides open when it appears (the new key). The child needs min-h-0 + overflow-hidden. */
 .slide-open {
   display: grid;

@@ -33,6 +33,15 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...base, DATABASE_URL: "secret-ish" })).not.toThrow(/secret-ish/);
   });
 
+  it("reads DATABASE_CA_CERT, treats an empty one as unset, and rejects one that isn't a certificate without printing it", () => {
+    const pem = "-----BEGIN CERTIFICATE-----\nMIIBfake\n-----END CERTIFICATE-----";
+    expect(loadConfig({ ...base }).databaseCaCert).toBeUndefined();
+    expect(loadConfig({ ...base, DATABASE_CA_CERT: "  " }).databaseCaCert).toBeUndefined();
+    expect(loadConfig({ ...base, DATABASE_CA_CERT: `${pem}\n` }).databaseCaCert).toBe(pem);
+    expect(() => loadConfig({ ...base, DATABASE_CA_CERT: "not-a-cert-value" })).toThrow(/DATABASE_CA_CERT/);
+    expect(() => loadConfig({ ...base, DATABASE_CA_CERT: "not-a-cert-value" })).not.toThrow(/not-a-cert-value/);
+  });
+
   it("reads ADMIN_TOKEN, treats an empty one as off, and rejects a short one without printing it", () => {
     const token = "a".repeat(32);
     expect(loadConfig({ ...base, ADMIN_TOKEN: token }).adminToken).toBe(token);

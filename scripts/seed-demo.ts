@@ -1,3 +1,4 @@
+import { createInterface } from "node:readline/promises";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { modelAliases } from "../src/config/models.js";
@@ -6,21 +7,36 @@ import { generateApiKey } from "../src/lib/apiKeys.js";
 import type { UsageEntry } from "../src/stores/usageStore.js";
 
 /**
- * Fills an EMPTY local database with realistic-looking demo usage, so the
+ * Fills an EMPTY database with realistic-looking demo usage, so the
  * dashboard can be tried and screenshotted without calling any AI provider.
- * For development only.
  *
  *   npm run seed:demo -- --yes            30 days of usage for 3 demo keys
  *   npm run seed:demo -- --yes --days 7
+ *   npm run seed:demo -- --yes --reset    replace the demo data with fresh data
  *
- * Safety: it needs --yes, only talks to a database on localhost, and refuses
- * to run if the database already has any keys. Point DATABASE_URL at a
- * throwaway database, not one you care about.
+ * Safety: it needs --yes, and refuses to run if the database has any keys
+ * other than the demo keys. Without --reset the database must be empty.
+ *
+ * By default it only talks to a database on localhost. To seed a hosted demo
+ * database, name its host with --remote-host: it must match DATABASE_URL
+ * exactly, and you then type the host name again at a prompt (so it can't run
+ * unattended, or against a host you didn't mean). Nothing else changes: the
+ * hosted database must be empty, or hold only the demo keys with --reset.
+ *
+ *   npm run seed:demo -- --yes --remote-host aws-0-eu-west-1.pooler.supabase.com
+ *
+ * For a database that needs a CA certificate, set DATABASE_CA_CERT too.
+ * Everything is written in one transaction: on any error, nothing changes.
  */
 
 const USAGE = `Usage:
-  seed:demo --yes [--days N]   Write demo keys and N days of usage (default 30, max 90)
-                               into an empty database on localhost`;
+  seed:demo --yes [--days N] [--reset] [--remote-host HOST]
+
+  --days N             days of usage to write (default 30, max 90)
+  --reset              delete the existing demo data first (only if the database
+                       holds nothing but the demo keys)
+  --remote-host HOST   allow a database that isn't on localhost; HOST must match
+                       DATABASE_URL, and you confirm it at a prompt`;
 
 /** The demo keys and their share of the traffic. */
 export const DEMO_KEYS = [
@@ -189,58 +205,140 @@ export function checkLocalDatabaseUrl(url: string | undefined): string | null {
   return null;
 }
 
-/** Reads the command line. Returns the settings, or an error to print. */
-export function parseSeedArgs(argv: string[]): { days: number } | { error: string } {
-  let values: { yes?: boolean; days?: string };
+/**
+ * Where demo data may go. Without --remote-host: localhost only, as before.
+ * With it: only the host named, and it must not be localhost (use no flag
+ * for that). Returns an error message, or null if allowed.
+ */
+export function checkDatabaseTarget(url: string | undefined, remoteHost: string | undefined): string | null {
+  const localError = checkLocalDatabaseUrl(url);
+  if (remoteHost === undefined) return localError;
+  if (!url) return "DATABASE_URL is not set.";
+  let host: string;
   try {
-    ({ values } = parseArgs({ args: argv, options: { yes: { type: "boolean" }, days: { type: "string" } }, strict: true }));
+    host = new URL(url).hostname;
+  } catch {
+    return "DATABASE_URL is not a valid URL.";
+  }
+  if (localError === null) return "--remote-host is only for a database that isn't on localhost. Leave it out for a local one.";
+  if (host.toLowerCase() !== remoteHost.trim().toLowerCase()) {
+    return `--remote-host "${remoteHost}" does not match the host in DATABASE_URL ("${host}"). Nothing was written.`;
+  }
+  return null;
+}
+
+/**
+ * Whether the keys already in the database allow seeding. Without --reset
+ * there must be none. With --reset there may only be demo keys (by name, each
+ * at most once): any other key means real data, and nothing is deleted.
+ */
+export function checkExistingKeys(names: readonly string[], reset: boolean): string | null {
+  if (names.length === 0) return null;
+  if (!reset) return "this database already has keys. Demo data only goes into an empty database (or use --reset to replace existing demo data).";
+  const demoNames: readonly string[] = DEMO_KEYS.map((k) => k.name);
+  const others = names.filter((name, i) => !demoNames.includes(name) || names.indexOf(name) !== i);
+  if (others.length > 0) {
+    return `--reset only replaces demo data, but this database has ${others.length} other ${others.length === 1 ? "key" : "keys"}. Nothing was deleted.`;
+  }
+  return null;
+}
+
+/** The typed confirmation for a remote database. Only the exact host name continues. */
+export async function confirmRemoteHost(host: string, reset: boolean, ask: (question: string) => Promise<string>): Promise<boolean> {
+  const action = reset ? "DELETE the demo data in" : "write demo data into";
+  const answer = await ask(`This will ${action} the database on ${host}.\nType the host name to continue: `);
+  return answer.trim() === host;
+}
+
+export interface SeedArgs {
+  days: number;
+  reset: boolean;
+  remoteHost: string | undefined;
+}
+
+/** Reads the command line. Returns the settings, or an error to print. */
+export function parseSeedArgs(argv: string[]): SeedArgs | { error: string } {
+  let values: { yes?: boolean; days?: string; reset?: boolean; "remote-host"?: string };
+  try {
+    ({ values } = parseArgs({
+      args: argv,
+      options: { yes: { type: "boolean" }, days: { type: "string" }, reset: { type: "boolean" }, "remote-host": { type: "string" } },
+      strict: true,
+    }));
   } catch (err) {
     return { error: err instanceof Error ? err.message : String(err) };
   }
   if (!values.yes) return { error: "This writes demo data. Run it with --yes against a throwaway database." };
   const days = values.days === undefined ? 30 : Number(values.days);
   if (!Number.isInteger(days) || days < 1 || days > 90) return { error: "--days must be a whole number from 1 to 90." };
-  return { days };
+  const remoteHost = values["remote-host"];
+  if (remoteHost !== undefined && remoteHost.trim() === "") return { error: "--remote-host needs the database host name." };
+  return { days, reset: values.reset ?? false, remoteHost };
 }
 
 async function main(): Promise<void> {
-  const args = parseSeedArgs(process.argv.slice(2));
-  const urlError = "error" in args ? null : checkLocalDatabaseUrl(process.env["DATABASE_URL"]);
-  if ("error" in args || urlError) {
-    console.error(`Error: ${"error" in args ? args.error : urlError}`);
-    console.error(USAGE);
+  const fail = (message: string, usage = false) => {
+    console.error(`Error: ${message}`);
+    if (usage) console.error(USAGE);
     process.exitCode = 1;
-    return;
+  };
+
+  const args = parseSeedArgs(process.argv.slice(2));
+  if ("error" in args) return fail(args.error, true);
+  const databaseUrl = process.env["DATABASE_URL"];
+  const targetError = checkDatabaseTarget(databaseUrl, args.remoteHost);
+  if (targetError) return fail(targetError, true);
+
+  if (args.remoteHost) {
+    // A person has to type the host: never runs from a pipe or a script.
+    if (!process.stdin.isTTY) return fail("--remote-host needs an interactive terminal to confirm. Nothing was written.");
+    const host = new URL(databaseUrl!).hostname;
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    const confirmed = await confirmRemoteHost(host, args.reset, (q) => rl.question(q)).finally(() => rl.close());
+    if (!confirmed) return fail("the host name didn't match. Nothing was written.");
   }
 
-  const prisma = createPrisma(process.env["DATABASE_URL"]!);
+  const prisma = createPrisma(databaseUrl!, process.env["DATABASE_CA_CERT"]);
   try {
-    if ((await prisma.apiKey.count()) > 0) {
-      console.error("Error: this database already has keys. Demo data only goes into an empty database.");
-      process.exitCode = 1;
-      return;
-    }
     const now = new Date();
-    const createdAt = new Date(now.getTime() - (args.days + 1) * DAY);
-    const keys = [];
-    for (const { name } of DEMO_KEYS) {
-      // The full key is thrown away: nobody needs to call the gateway with it.
-      const { prefix, hash } = generateApiKey();
-      keys.push(await prisma.apiKey.create({ data: { name, prefix, hash, createdAt }, select: { id: true, prefix: true } }));
-    }
+    const result = await prisma.$transaction(
+      async (tx) => {
+        const existing = await tx.apiKey.findMany({ select: { name: true } });
+        const keysError = checkExistingKeys(
+          existing.map((k) => k.name),
+          args.reset,
+        );
+        if (keysError) return { ok: false as const, error: keysError };
+        // Usage rows go with their keys (ON DELETE CASCADE).
+        const deleted = existing.length > 0 ? (await tx.apiKey.deleteMany({})).count : 0;
 
-    const entries = generateDemoUsage({ now, days: args.days, keyIds: keys.map((k) => k.id), seed: now.getTime() % 100_000 });
-    for (let i = 0; i < entries.length; i += 1_000) {
-      await prisma.usageLog.createMany({ data: entries.slice(i, i + 1_000) });
-    }
-    for (const key of keys) {
-      const last = entries.findLast((e) => e.apiKeyId === key.id);
-      if (last) await prisma.apiKey.update({ where: { id: key.id }, data: { lastUsedAt: last.createdAt! } });
-    }
+        const createdAt = new Date(now.getTime() - (args.days + 1) * DAY);
+        const keys = [];
+        for (const { name } of DEMO_KEYS) {
+          // The full key is thrown away: nobody needs to call the gateway with it.
+          const { prefix, hash } = generateApiKey();
+          keys.push(await tx.apiKey.create({ data: { name, prefix, hash, createdAt }, select: { id: true, prefix: true } }));
+        }
 
-    const requests = new Set(entries.map((e) => e.requestId)).size;
-    console.log(`Created ${keys.length} demo keys (${keys.map((k) => k.prefix).join(", ")})`);
-    console.log(`Wrote ${entries.length} usage entries for ${requests} requests over ${args.days} days.`);
+        const entries = generateDemoUsage({ now, days: args.days, keyIds: keys.map((k) => k.id), seed: now.getTime() % 100_000 });
+        for (let i = 0; i < entries.length; i += 1_000) {
+          await tx.usageLog.createMany({ data: entries.slice(i, i + 1_000) });
+        }
+        for (const key of keys) {
+          const last = entries.findLast((e) => e.apiKeyId === key.id);
+          if (last) await tx.apiKey.update({ where: { id: key.id }, data: { lastUsedAt: last.createdAt! } });
+        }
+        return { ok: true as const, deleted, keys, entries };
+      },
+      // A hosted database is further away than a local one.
+      { timeout: 120_000, maxWait: 20_000 },
+    );
+    if (!result.ok) return fail(result.error);
+
+    const requests = new Set(result.entries.map((e) => e.requestId)).size;
+    if (result.deleted > 0) console.log(`Deleted the old demo data (${result.deleted} demo keys and their usage).`);
+    console.log(`Created ${result.keys.length} demo keys (${result.keys.map((k) => k.prefix).join(", ")})`);
+    console.log(`Wrote ${result.entries.length} usage entries for ${requests} requests over ${args.days} days.`);
   } finally {
     await prisma.$disconnect();
   }

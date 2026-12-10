@@ -13,6 +13,7 @@ export const testConfig: Config = {
   port: 0,
   trustProxy: false,
   databaseUrl: "postgresql://unused",
+  databaseCaCert: undefined,
   redisUrl: "redis://unused",
   providers: { order: ["groq", "gemini", "openrouter"], timeoutMs: 200, apiKeys: {} },
   rateLimit: { perMinute: 100, perDay: 1000 },

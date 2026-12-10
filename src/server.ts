@@ -27,7 +27,7 @@ function main(): void {
     logger.warn("no providers configured: every chat request will fail until a provider API key is set");
   }
 
-  const prisma = createPrisma(config.databaseUrl);
+  const prisma = createPrisma(config.databaseUrl, config.databaseCaCert);
   const redis = createRedis(config.redisUrl);
 
   const app = createApp({

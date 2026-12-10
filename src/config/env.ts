@@ -13,6 +13,11 @@ const EnvSchema = z.object({
   PORT: positiveInt(3000),
   TRUST_PROXY: z.enum(["true", "false"]).default("false"),
   DATABASE_URL: z.url({ message: "DATABASE_URL must be a URL like postgresql://user:pass@host:5432/db" }),
+  // For a hosted database signed by its own CA (e.g. Supabase). Empty or unset = not used.
+  DATABASE_CA_CERT: z
+    .string()
+    .refine((v) => v.trim() === "" || v.includes("-----BEGIN CERTIFICATE-----"), "DATABASE_CA_CERT must be a PEM certificate (-----BEGIN CERTIFICATE----- ...), or empty")
+    .optional(),
   REDIS_URL: z.url({ message: "REDIS_URL must be a URL like redis://host:6379" }),
   PROVIDER_ORDER: z.string().default("groq,gemini,openrouter"),
   PROVIDER_TIMEOUT_MS: positiveInt(15_000),
@@ -32,6 +37,8 @@ export interface Config {
   port: number;
   trustProxy: boolean;
   databaseUrl: string;
+  /** CA certificate (PEM) the database's TLS certificate must be signed by. undefined = use the URL as is. */
+  databaseCaCert: string | undefined;
   redisUrl: string;
   providers: {
     /** Provider names in the order to try them, e.g. ["groq", "gemini", "openrouter"]. */
@@ -72,6 +79,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: e.PORT,
     trustProxy: e.TRUST_PROXY === "true",
     databaseUrl: e.DATABASE_URL,
+    databaseCaCert: e.DATABASE_CA_CERT?.trim() || undefined,
     redisUrl: e.REDIS_URL,
     providers: {
       order,

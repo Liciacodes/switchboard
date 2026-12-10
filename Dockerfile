@@ -1,10 +1,13 @@
-# Three images from one file:
-#   build    -> compiles the app (used by the other two, never run itself)
+# Images from one file:
+#   build    -> compiles the app (used by the others, never run itself)
 #   migrate  -> runs `prisma migrate deploy` once, then exits
 #   runtime  -> the API server: compiled code + production packages only
+#   render   -> migrations, then the API, in one container (the default target)
 #
 # Keeping migrations in their own image keeps the Prisma command-line tool
-# (about 250 MB with its extras) out of the API image.
+# (about 250 MB with its extras) out of the API image. docker compose uses
+# migrate + runtime. Hosts with no separate release step, like Render's free
+# plan, build the last stage: render.
 
 # ---------- build ----------
 FROM node:22-slim AS build
@@ -55,3 +58,13 @@ EXPOSE 3000
 
 # Node is the main process, so it receives SIGTERM and shuts down cleanly.
 CMD ["node", "dist/src/server.js"]
+
+# ---------- render ----------
+# Keeps the full toolchain (it needs the Prisma CLI). On every start it applies
+# any new migrations, then starts the API in the same Node process, so SIGTERM
+# still reaches the server. If migrations fail, the API doesn't start.
+FROM build AS render
+ENV NODE_ENV=production
+USER node
+EXPOSE 3000
+CMD ["node", "dist/scripts/deploy-start.js"]

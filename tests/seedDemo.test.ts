@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkLocalDatabaseUrl, DEMO_KEYS, generateDemoUsage, parseSeedArgs } from "../scripts/seed-demo.js";
+import { checkDatabaseTarget, checkExistingKeys, checkLocalDatabaseUrl, confirmRemoteHost, DEMO_KEYS, generateDemoUsage, parseSeedArgs } from "../scripts/seed-demo.js";
 import { MemoryUsageStore } from "../src/stores/usageStore.js";
 
 const now = new Date("2026-12-10T15:30:00.000Z");
@@ -70,8 +70,8 @@ describe("demo usage generator", () => {
 describe("seed:demo safety checks", () => {
   it("needs --yes, and accepts --days from 1 to 90", () => {
     expect(parseSeedArgs([])).toHaveProperty("error");
-    expect(parseSeedArgs(["--yes"])).toEqual({ days: 30 });
-    expect(parseSeedArgs(["--yes", "--days", "7"])).toEqual({ days: 7 });
+    expect(parseSeedArgs(["--yes"])).toEqual({ days: 30, reset: false, remoteHost: undefined });
+    expect(parseSeedArgs(["--yes", "--days", "7"])).toEqual({ days: 7, reset: false, remoteHost: undefined });
     for (const days of ["0", "91", "1.5", "x"]) expect(parseSeedArgs(["--yes", "--days", days])).toHaveProperty("error");
     expect(parseSeedArgs(["--yes", "--force"])).toHaveProperty("error");
   });
@@ -84,5 +84,73 @@ describe("seed:demo safety checks", () => {
     expect(checkLocalDatabaseUrl("postgresql://u:p@postgres:5432/db")).toMatch(/Refusing/);
     expect(checkLocalDatabaseUrl("not a url")).toMatch(/not a valid URL/);
     expect(checkLocalDatabaseUrl(undefined)).toMatch(/not set/);
+  });
+});
+
+describe("seed:demo flags for a hosted demo database", () => {
+  const remote = "postgresql://u:p@aws-0-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require";
+
+  it("reads --reset and --remote-host, and needs a value for --remote-host", () => {
+    expect(parseSeedArgs(["--yes", "--reset", "--remote-host", "db.example.com"])).toEqual({ days: 30, reset: true, remoteHost: "db.example.com" });
+    expect(parseSeedArgs(["--yes", "--remote-host", " "])).toHaveProperty("error");
+    expect(parseSeedArgs(["--yes", "--remote-host"])).toHaveProperty("error");
+    // --reset and --remote-host don't replace --yes.
+    expect(parseSeedArgs(["--reset", "--remote-host", "db.example.com"])).toHaveProperty("error");
+  });
+
+  it("without --remote-host, still refuses any database that isn't on localhost", () => {
+    expect(checkDatabaseTarget(remote, undefined)).toMatch(/Refusing/);
+    expect(checkDatabaseTarget("postgresql://u:p@localhost:5432/db", undefined)).toBeNull();
+  });
+
+  it("with --remote-host, allows only the exact host in DATABASE_URL", () => {
+    expect(checkDatabaseTarget(remote, "aws-0-eu-west-1.pooler.supabase.com")).toBeNull();
+    expect(checkDatabaseTarget(remote, "AWS-0-EU-WEST-1.pooler.supabase.com")).toBeNull();
+    expect(checkDatabaseTarget(remote, "aws-0-us-east-1.pooler.supabase.com")).toMatch(/does not match/);
+    expect(checkDatabaseTarget(remote, "supabase.com")).toMatch(/does not match/);
+  });
+
+  it("with --remote-host, refuses localhost, a missing URL or a bad URL", () => {
+    expect(checkDatabaseTarget("postgresql://u:p@localhost:5432/db", "localhost")).toMatch(/isn't on localhost/);
+    expect(checkDatabaseTarget(undefined, "db.example.com")).toMatch(/not set/);
+    expect(checkDatabaseTarget("nope", "db.example.com")).toMatch(/not a valid URL/);
+  });
+
+  it("never prints the password from DATABASE_URL", () => {
+    const withSecret = "postgresql://user:hunter2-secret@db.example.com:5432/db";
+    for (const remoteHost of [undefined, "other.example.com"]) expect(checkDatabaseTarget(withSecret, remoteHost)).not.toMatch(/hunter2/);
+  });
+
+  it("without --reset, only writes into an empty database", () => {
+    expect(checkExistingKeys([], false)).toBeNull();
+    expect(checkExistingKeys(["relay-app"], false)).toMatch(/already has keys/);
+  });
+
+  it("with --reset, replaces only a database that holds nothing but the demo keys", () => {
+    expect(checkExistingKeys([], true)).toBeNull();
+    expect(checkExistingKeys(["relay-app", "ask-prod", "test-key"], true)).toBeNull();
+    expect(checkExistingKeys(["ask-prod"], true)).toBeNull();
+    expect(checkExistingKeys(["relay-app", "ask-prod", "test-key", "my-real-app"], true)).toMatch(/1 other key\. Nothing was deleted/);
+    // A real key that happens to share a demo name shows up as a second copy.
+    expect(checkExistingKeys(["relay-app", "relay-app"], true)).toMatch(/1 other key/);
+  });
+
+  it("continues only when the exact host name is typed", async () => {
+    const host = "aws-0-eu-west-1.pooler.supabase.com";
+    const answer = (text: string) => async () => text;
+    expect(await confirmRemoteHost(host, false, answer(host))).toBe(true);
+    expect(await confirmRemoteHost(host, false, answer(`  ${host}\n`))).toBe(true);
+    for (const wrong of ["", "y", "yes", "supabase.com", host.toUpperCase()]) {
+      expect(await confirmRemoteHost(host, false, answer(wrong))).toBe(false);
+    }
+  });
+
+  it("says what it is about to do in the prompt", async () => {
+    const asked: string[] = [];
+    const ask = async (question: string) => (asked.push(question), "");
+    await confirmRemoteHost("db.example.com", false, ask);
+    await confirmRemoteHost("db.example.com", true, ask);
+    expect(asked[0]).toMatch(/write demo data into the database on db\.example\.com/);
+    expect(asked[1]).toMatch(/DELETE the demo data in the database on db\.example\.com/);
   });
 });

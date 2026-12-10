@@ -15,6 +15,7 @@
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "keys": "tsx --env-file-if-exists=.env scripts/keys.ts",
+    "seed:demo": "tsx --env-file-if-exists=.env scripts/seed-demo.ts",
     "prisma:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy"
   },

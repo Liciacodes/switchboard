@@ -33,6 +33,21 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...base, DATABASE_URL: "secret-ish" })).not.toThrow(/secret-ish/);
   });
 
+  it("refuses a plain redis:// URL for Upstash, without printing the URL", () => {
+    const plain = "redis://default:upstash-secret-pw@eu1-calm-fox-12345.upstash.io:6379";
+    const message = /Upstash requires TLS: use rediss:\/\/ \(two s's\) in REDIS_URL/;
+    expect(() => loadConfig({ ...base, REDIS_URL: plain })).toThrow(message);
+    expect(() => loadConfig({ ...base, REDIS_URL: plain })).not.toThrow(/upstash-secret-pw|calm-fox/);
+    expect(() => loadConfig({ ...base, REDIS_URL: "redis://default:pw@EU1-CALM-FOX-12345.UPSTASH.IO:6379" })).toThrow(message);
+  });
+
+  it("accepts rediss:// for Upstash, and leaves other hosts unchanged", () => {
+    expect(loadConfig({ ...base, REDIS_URL: "rediss://default:pw@eu1-calm-fox-12345.upstash.io:6379" }).redisUrl).toMatch(/^rediss:/);
+    for (const url of ["redis://localhost:6379", "redis://redis:6379", "redis://cache.example.com:6379", "redis://upstash.io.example.com:6379"]) {
+      expect(loadConfig({ ...base, REDIS_URL: url }).redisUrl).toBe(url);
+    }
+  });
+
   it("reads DATABASE_CA_CERT, treats an empty one as unset, and rejects one that isn't a certificate without printing it", () => {
     const pem = "-----BEGIN CERTIFICATE-----\nMIIBfake\n-----END CERTIFICATE-----";
     expect(loadConfig({ ...base }).databaseCaCert).toBeUndefined();

@@ -8,6 +8,20 @@ import { z } from "zod";
 
 const positiveInt = (fallback: number) => z.coerce.number().int().positive().default(fallback);
 
+/**
+ * Upstash only accepts TLS connections. With redis:// the connection fails
+ * later with unclear errors (and Redis is fail-open, so the API would run with
+ * no rate limits or cache), so this is caught at startup instead.
+ */
+function isPlainUpstashUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "redis:" && url.hostname.toLowerCase().endsWith(".upstash.io");
+  } catch {
+    return false; // not a URL at all: z.url() reports that
+  }
+}
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: positiveInt(3000),
@@ -18,7 +32,9 @@ const EnvSchema = z.object({
     .string()
     .refine((v) => v.trim() === "" || v.includes("-----BEGIN CERTIFICATE-----"), "DATABASE_CA_CERT must be a PEM certificate (-----BEGIN CERTIFICATE----- ...), or empty")
     .optional(),
-  REDIS_URL: z.url({ message: "REDIS_URL must be a URL like redis://host:6379" }),
+  REDIS_URL: z
+    .url({ message: "REDIS_URL must be a URL like redis://host:6379" })
+    .refine((v) => !isPlainUpstashUrl(v), "Upstash requires TLS: use rediss:// (two s's) in REDIS_URL"),
   PROVIDER_ORDER: z.string().default("groq,gemini,openrouter"),
   PROVIDER_TIMEOUT_MS: positiveInt(15_000),
   RATE_LIMIT_PER_MINUTE: positiveInt(60),

@@ -2,6 +2,11 @@
 
 One OpenAI-compatible API in front of Groq, Gemini and OpenRouter, with API keys, rate limits, caching, automatic fallback and usage logging.
 
+![Switchboard dashboard Overview: requests, cache hit rate, response time and fallbacks over 30 days, who answered each request, and the busiest keys](docs/screenshots/overview.png)
+*Overview: 30 days of traffic, how much the cache answered, and which provider answered the rest.*
+
+![Request details drawer: Groq timed out after 15 seconds, then Gemini answered in 571 ms](docs/screenshots/fallback-trace.png)
+*Fallback trace: Groq timed out, so Switchboard moved the request to Gemini and the caller still got one normal answer.*
 ```mermaid
 flowchart LR
     App[Your app] -->|POST /v1/chat/completions<br/>Bearer sb_...| SB[Switchboard]

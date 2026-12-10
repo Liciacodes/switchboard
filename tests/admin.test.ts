@@ -128,35 +128,91 @@ describe("admin usage endpoints", () => {
       ...fields,
     });
 
-  it("summarises the last 7 UTC days, with every day present and a cache hit rate", async () => {
+  it("summarises the last 7 UTC days by default, with every day present and the 7 days before for comparison", async () => {
     const today = todayUtc();
     await record("a", new Date(today.getTime() + 1_000));
     await record("b", new Date(today.getTime() + 2_000), { provider: null, cacheHit: true, latencyMs: 2 });
     await record("c", new Date(today.getTime() - 3 * DAY + 1_000), { latencyMs: 300 });
-    await record("too-old", new Date(today.getTime() - 7 * DAY));
+    await record("last-week", new Date(today.getTime() - 7 * DAY));
 
     const res = await request(t.app).get("/admin/usage/summary").set(auth);
     expect(res.status).toBe(200);
-    expect(res.body.days).toBe(7);
-    expect(res.body.since).toBe(new Date(today.getTime() - 6 * DAY).toISOString());
-    expect(res.body.totals).toEqual({ requests: 3, errors: 0, cacheHits: 1, avgLatencyMs: 134, cacheHitRate: 1 / 3 });
+    expect(res.body).toMatchObject({
+      range: "7d",
+      bucket: "day",
+      since: new Date(today.getTime() - 6 * DAY).toISOString(),
+      until: new Date(today.getTime() + DAY).toISOString(),
+    });
+    expect(res.body.totals).toEqual({
+      requests: 3,
+      errors: 0,
+      cacheHits: 1,
+      avgLatencyMs: 134,
+      minLatencyMs: 2,
+      maxLatencyMs: 300,
+      fallbacks: 0,
+      fallbacksAnswered: 0,
+      cacheHitRate: 1 / 3,
+    });
+    expect(res.body.previous).toMatchObject({ requests: 1, cacheHitRate: 0 });
     expect(res.body.byProvider).toEqual([{ provider: "groq", answered: 2, failedAttempts: 0 }]);
 
-    expect(res.body.perDay).toHaveLength(7);
-    expect(res.body.perDay.at(-1)).toEqual({ date: today.toISOString().slice(0, 10), requests: 2, cacheHits: 1, errors: 0 });
-    expect(res.body.perDay.at(-4).requests).toBe(1);
-    expect(res.body.perDay.reduce((n: number, d: { requests: number }) => n + d.requests, 0)).toBe(3);
+    expect(res.body.buckets).toHaveLength(7);
+    expect(res.body.buckets.at(-1)).toEqual({
+      start: today.toISOString(),
+      requests: 2,
+      cacheHits: 1,
+      errors: 0,
+      fallbacks: 0,
+      avgLatencyMs: 51,
+      answeredBy: { groq: 1 },
+    });
+    expect(res.body.buckets.at(-4)).toMatchObject({ requests: 1, answeredBy: { groq: 1 } });
+    expect(res.body.buckets.at(-2)).toEqual({
+      start: new Date(today.getTime() - DAY).toISOString(),
+      requests: 0,
+      cacheHits: 0,
+      errors: 0,
+      fallbacks: 0,
+      avgLatencyMs: null,
+      answeredBy: {},
+    });
   });
 
-  it("accepts ?days= from 1 to 90", async () => {
-    const one = await request(t.app).get("/admin/usage/summary?days=1").set(auth);
-    expect(one.body.perDay).toHaveLength(1);
-    expect(one.body.totals.cacheHitRate).toBe(0);
-    for (const days of ["0", "91", "abc", "1.5"]) {
-      const res = await request(t.app).get(`/admin/usage/summary?days=${days}`).set(auth);
+  it("uses hourly buckets for the last 24 hours", async () => {
+    const hour = new Date();
+    hour.setUTCMinutes(0, 0, 0);
+    await record("now", new Date(Date.now() - 60_000));
+    await record("yesterday", new Date(Date.now() - 25 * 60 * 60 * 1000));
+
+    const res = await request(t.app).get("/admin/usage/summary?range=24h").set(auth);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ range: "24h", bucket: "hour", until: new Date(hour.getTime() + 3_600_000).toISOString() });
+    expect(res.body.buckets).toHaveLength(24);
+    expect(res.body.buckets.at(-1).start).toBe(hour.toISOString());
+    expect(res.body.totals.requests).toBe(1);
+    expect(res.body.previous.requests).toBe(1);
+  });
+
+  it("accepts ?range=24h, 7d or 30d only", async () => {
+    expect((await request(t.app).get("/admin/usage/summary?range=30d").set(auth)).body.buckets).toHaveLength(30);
+    for (const range of ["1d", "7", "", "90d"]) {
+      const res = await request(t.app).get(`/admin/usage/summary?range=${range}`).set(auth);
       expect(res.status).toBe(400);
-      expect(res.body.error.param).toBe("days");
+      expect(res.body.error.param).toBe("range");
     }
+  });
+
+  it("reports fallback paths and the top keys with their name and prefix", async () => {
+    const now = Date.now();
+    await record("fell-back", new Date(now - 2_000), { status: "error", httpStatus: null, error: "timeout: timed out after 15000 ms" });
+    await record("fell-back", new Date(now - 1_000), { provider: "gemini", model: "gemini-big", latencyMs: 800 });
+
+    const res = await request(t.app).get("/admin/usage/summary").set(auth);
+    expect(res.body.totals).toMatchObject({ requests: 1, fallbacks: 1, fallbacksAnswered: 1, avgLatencyMs: 900 });
+    expect(res.body.fallbackRoutes).toEqual([{ from: "groq", to: "gemini", requests: 1 }]);
+    expect(res.body.topKeys).toEqual([{ key: { id: keyId, name: "test", prefix: expect.stringMatching(/^sb_/) }, requests: 1 }]);
+    expect(res.text).not.toContain("hash");
   });
 
   it("lists recent entries newest first, with the key's name and prefix", async () => {
@@ -179,8 +235,75 @@ describe("admin usage endpoints", () => {
     expect((await request(t.app).get("/admin/usage/recent?limit=201").set(auth)).status).toBe(400);
   });
 
+  it("lists requests with their attempts and the key's name and prefix", async () => {
+    const now = Date.now();
+    await record("fell-back", new Date(now - 2_000), { status: "error", httpStatus: null, error: "timeout: timed out after 15000 ms" });
+    await record("fell-back", new Date(now - 1_000), { provider: "gemini", model: "gemini-big", latencyMs: 820 });
+    await record("plain", new Date(now - 5_000));
+
+    const res = await request(t.app).get("/admin/usage/requests").set(auth);
+    expect(res.status).toBe(200);
+    expect(res.body.requests.map((r: { requestId: string }) => r.requestId)).toEqual(["fell-back", "plain"]);
+    expect(res.body.requests[0]).toMatchObject({
+      answeredBy: "gemini",
+      ok: true,
+      fallback: true,
+      latencyMs: 920,
+      key: { id: keyId, name: "test", prefix: expect.stringMatching(/^sb_/) },
+    });
+    expect(res.body.requests[0].attempts).toHaveLength(2);
+    expect(res.text).not.toContain("hash");
+  });
+
+  it("passes the filters on, treating empty values as not given", async () => {
+    const now = Date.now();
+    await record("fell-back", new Date(now - 2_000), { status: "error", httpStatus: 503, error: "unavailable" });
+    await record("fell-back", new Date(now - 1_000), { provider: "gemini" });
+    await record("plain", new Date(now - 5_000));
+    const ids = async (query: string) =>
+      (await request(t.app).get(`/admin/usage/requests?${query}`).set(auth)).body.requests.map((r: { requestId: string }) => r.requestId);
+
+    expect(await ids("status=fallback")).toEqual(["fell-back"]);
+    expect(await ids("provider=groq&cache=miss")).toEqual(["plain"]);
+    expect(await ids(`key=${keyId}&q=fell`)).toEqual(["fell-back"]);
+    expect(await ids("provider=&status=&key=&cache=&q=%20")).toEqual(["fell-back", "plain"]);
+    expect(await ids("limit=1")).toEqual(["fell-back"]);
+  });
+
+  it.each([
+    ["limit=0", "limit"],
+    ["limit=201", "limit"],
+    ["status=failed", "status"],
+    ["cache=yes", "cache"],
+    ["key=not-a-uuid", "key"],
+    ["provider=Groq!", "provider"],
+    [`q=${"x".repeat(129)}`, "q"],
+  ])("rejects ?%s with 400", async (query, param) => {
+    const res = await request(t.app).get(`/admin/usage/requests?${query}`).set(auth);
+    expect(res.status).toBe(400);
+    expect(res.body.error.param).toBe(param);
+  });
+
   it("needs the admin token", async () => {
     expect((await request(t.app).get("/admin/usage/summary")).status).toBe(401);
     expect((await request(t.app).get("/admin/usage/recent")).status).toBe(401);
+    expect((await request(t.app).get("/admin/usage/requests")).status).toBe(401);
+  });
+});
+
+describe("admin providers endpoint", () => {
+  it("lists every known provider in PROVIDER_ORDER and says which have an API key, behind the admin token", async () => {
+    const t = await makeTestApp({ providers: [fakeProvider("gemini")], adminToken: TOKEN });
+
+    const res = await request(t.app).get("/admin/providers").set(auth);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      providers: [
+        { name: "groq", configured: false },
+        { name: "gemini", configured: true },
+        { name: "openrouter", configured: false },
+      ],
+    });
+    expect((await request(t.app).get("/admin/providers")).status).toBe(401);
   });
 });
